@@ -1,4 +1,4 @@
-// FP-ITTERATOR 2.2.0 — paste this entire file into the Farpost browser console.
+// FP-ITTERATOR 2.3.0 — paste this entire file into the Farpost browser console.
 (async function FPIterator(){
 function normalize(s) { return String(s??"").normalize("NFKC").replace(/\s+/g," ").trim().toLowerCase().replace(/ё/g,"е"); }
 
@@ -12,32 +12,374 @@ function parsePrice(raw) {
   return {value,unit,kind};
 }
 
+
+const BRAND_DICT=[
+  [
+    "Alpine Floor",
+    [
+      "alpine floor",
+      "альпайн флор",
+      "alpinefloor",
+      "альпин флор"
+    ]
+  ],
+  [
+    "Art East",
+    [
+      "art east",
+      "arteast",
+      "арт ист"
+    ]
+  ],
+  [
+    "ART Stone",
+    [
+      "art stone",
+      "artstone",
+      "арт стоун"
+    ]
+  ],
+  [
+    "Tarkett",
+    [
+      "tarkett",
+      "таркетт",
+      "таркет"
+    ]
+  ],
+  [
+    "Fine Floor",
+    [
+      "fine floor",
+      "finefloor",
+      "файн флор"
+    ]
+  ],
+  [
+    "Vinilam",
+    [
+      "vinilam",
+      "винилам"
+    ]
+  ],
+  [
+    "Quick-Step",
+    [
+      "quick-step",
+      "quick step",
+      "quickstep",
+      "квик степ"
+    ]
+  ],
+  [
+    "Fargo",
+    [
+      "fargo",
+      "фарго"
+    ]
+  ],
+  [
+    "Wonderful Vinyl Floor",
+    [
+      "wonderful vinyl floor",
+      "wonderful vinyl",
+      "wonderful",
+      "вандерфул"
+    ]
+  ],
+  [
+    "AquaFloor",
+    [
+      "aquafloor",
+      "aqua floor",
+      "аквафлор",
+      "аква флор"
+    ]
+  ],
+  [
+    "Moduleo",
+    [
+      "moduleo",
+      "модулео"
+    ]
+  ],
+  [
+    "Refloor",
+    [
+      "refloor",
+      "рефлор"
+    ]
+  ],
+  [
+    "Decoria",
+    [
+      "decoria",
+      "декория"
+    ]
+  ],
+  [
+    "Floorwood",
+    [
+      "floorwood",
+      "флорвуд"
+    ]
+  ],
+  [
+    "Classen",
+    [
+      "classen",
+      "классен"
+    ]
+  ],
+  [
+    "Kronospan",
+    [
+      "kronospan",
+      "кроношпан"
+    ]
+  ],
+  [
+    "Egger",
+    [
+      "egger",
+      "эггер"
+    ]
+  ],
+  [
+    "Синтерос",
+    [
+      "синтерос",
+      "sinteros"
+    ]
+  ],
+  [
+    "Juteks",
+    [
+      "juteks",
+      "ютекс"
+    ]
+  ],
+  [
+    "IVC",
+    [
+      "ivc"
+    ]
+  ],
+  [
+    "Ideal",
+    [
+      "ideal"
+    ]
+  ],
+  [
+    "Grabo",
+    [
+      "grabo",
+      "грабо"
+    ]
+  ],
+  [
+    "Avers Boden",
+    [
+      "avers boden",
+      "аверс боден",
+      "boden"
+    ]
+  ],
+  [
+    "Lamiwood",
+    [
+      "lamiwood",
+      "ламивуд"
+    ]
+  ],
+  [
+    "Aberhof",
+    [
+      "aberhof",
+      "аберхоф"
+    ]
+  ],
+  [
+    "Hoffmann",
+    [
+      "hoffmann",
+      "hoffman",
+      "хоффман"
+    ]
+  ],
+  [
+    "Stone Floor",
+    [
+      "stone floor",
+      "стоун флор"
+    ]
+  ],
+  [
+    "Salag",
+    [
+      "salag",
+      "салаг"
+    ]
+  ],
+  [
+    "Primavera",
+    [
+      "primavera",
+      "примавера"
+    ]
+  ],
+  [
+    "Timber",
+    [
+      "timber",
+      "тимбер"
+    ]
+  ],
+  [
+    "Berry Alloc",
+    [
+      "berry alloc",
+      "berryalloc",
+      "берри аллок"
+    ]
+  ],
+  [
+    "VinilPol",
+    [
+      "vinilpol",
+      "vinil pol",
+      "винилпол"
+    ]
+  ],
+  [
+    "Richfloor",
+    [
+      "richfloor",
+      "rich floor",
+      "ричфлор"
+    ]
+  ],
+  [
+    "MyStep",
+    [
+      "mystep",
+      "my step",
+      "май степ"
+    ]
+  ],
+  [
+    "Royce",
+    [
+      "royce",
+      "ройс"
+    ]
+  ],
+  [
+    "Norland",
+    [
+      "norland",
+      "норланд"
+    ]
+  ],
+  [
+    "Mario",
+    [
+      "mario",
+      "марио"
+    ]
+  ],
+  [
+    "Куберпол",
+    [
+      "куберпол",
+      "kuberpol",
+      "kuber pol"
+    ]
+  ],
+  [
+    "Alta Step",
+    [
+      "alta-step",
+      "alta step",
+      "altastep",
+      "альта степ"
+    ]
+  ],
+  [
+    "Kastamonu",
+    [
+      "kastamonu",
+      "кастамону",
+      "floorpan",
+      "флорпан"
+    ]
+  ],
+  [
+    "Home Expert",
+    [
+      "home expert",
+      "homeexpert",
+      "хоум эксперт"
+    ]
+  ],
+  [
+    "Luxe Mix",
+    [
+      "luxe mix",
+      "luxemix",
+      "люкс микс"
+    ]
+  ]
+];
+const BRAND_CODES={"ECO16-27":"Alpine Floor","ECO16-19":"Alpine Floor","ECO16-3":"Alpine Floor","ECO16-30":"Alpine Floor","ECO16-21":"Alpine Floor","ECO16-11":"Alpine Floor","ECO16-4":"Alpine Floor","ECO16-2":"Alpine Floor","ECO16-29":"Alpine Floor","ECO16-25":"Alpine Floor","ECO16-34":"Alpine Floor","ECO16-26":"Alpine Floor","ECO16-22":"Alpine Floor","ECO16-15":"Alpine Floor","ECO16-8":"Alpine Floor","ECO16-5":"Alpine Floor","ECO16-12":"Alpine Floor","ECO16-10":"Alpine Floor","ECO16-24":"Alpine Floor","ECO16-23":"Alpine Floor","ECO16-18":"Alpine Floor","ECO16-33":"Alpine Floor","ECO16-32":"Alpine Floor","ECO16-35":"Alpine Floor","ECO16-17":"Alpine Floor","ECO16-1":"Alpine Floor","ECO16-7":"Alpine Floor","ECO16-6":"Alpine Floor","ECO16-9":"Alpine Floor","ECO16-14":"Alpine Floor","ECO16-13":"Alpine Floor","ECO16-16":"Alpine Floor","ECO16-20":"Alpine Floor","ATC45-05":"Art East","ATC45-06":"Art East","ATC45-124":"Art East","ATC45-08":"Art East","ATC45-09":"Art East","ATC45-12":"Art East","ATC45-127":"Art East","ATC45-129":"Art East","ATC45-137":"Art East","ATC45-14":"Art East","ATC45-152":"Art East","ATC45-153":"Art East","ATC45-17":"Art East","ATF213":"Art East","ATP102-2":"Art East","ATP103-2":"Art East","ATP116-2":"Art East","ATP124-2":"Art East","ATP152-2":"Art East","ATP153-2":"Art East","ATP4516-2":"Art East","ATF211":"Art East","ATF250":"Art East","ATF252":"Art East","ATF257":"Art East","ATP4517-2":"Art East","ATC45-122":"Art East","ATC45-23":"Art East","ATC45-10":"Art East","ATC45-13":"Art East","ATF212":"Art East","ATF249":"Art East","ATF251":"Art East","ATF253":"Art East","ATF254":"Art East","ATF255":"Art East","ATF256":"Art East","ATC45-02":"Art East","ECO11-502":"Alpine Floor","ATC45-03":"Art East","ATC45-04":"Art East","ATC45-102":"Art East","ATC45-103":"Art East","ATC45-104":"Art East","ATC45-116":"Art East","ATC45-16":"Art East","ATC45-21":"Art East","ATC45-22":"Art East","ECO11-602":"Alpine Floor","DE2161-19":"Wonderful Vinyl Floor","DE1605-19":"Wonderful Vinyl Floor","DE7809-22":"Wonderful Vinyl Floor","DE1034-22":"Wonderful Vinyl Floor","DE1505-19":"Wonderful Vinyl Floor","DE1108-19":"Wonderful Vinyl Floor","DE1037-22":"Wonderful Vinyl Floor","DE1435-19":"Wonderful Vinyl Floor","DE1715-19":"Wonderful Vinyl Floor","DE4372-19":"Wonderful Vinyl Floor","ECO15-7":"Alpine Floor","ECO11-1902":"Alpine Floor","ATF258":"Art East","ATF248":"Art East","ATC45-01":"Art East","AF3201N":"AquaFloor","AF3202N":"AquaFloor","AF3203N":"AquaFloor","AF3204N":"AquaFloor","AF3205N":"AquaFloor","AF3206N":"AquaFloor","AF3207N":"AquaFloor","AF3208N":"AquaFloor","AF3209N":"AquaFloor","AF3210N":"AquaFloor","AF3211N":"AquaFloor","AF3212N":"AquaFloor","AF3213N":"AquaFloor","AF3214N":"AquaFloor","AF3215N":"AquaFloor","AF3216N":"AquaFloor","AF3217N":"AquaFloor","AF3218N":"AquaFloor","AF3219N":"AquaFloor","AF3220N":"AquaFloor","ECO6-1":"Alpine Floor","ECO6-2":"Alpine Floor","ECO6-3":"Alpine Floor","ECO6-4":"Alpine Floor","ECO6-5":"Alpine Floor","ECO6-6":"Alpine Floor","ECO6-7":"Alpine Floor","ECO6-8":"Alpine Floor","ECO6-9":"Alpine Floor","ECO6-10":"Alpine Floor","ECO6-11":"Alpine Floor","ECO6-12":"Alpine Floor","ATC45-07":"Art East","ATC45-11":"Art East","ATC43":"Art East","ECO15-1":"Alpine Floor","ECO5-21":"Alpine Floor","ECO5-31":"Alpine Floor","ECO5-32":"Alpine Floor","ECO3-4":"Alpine Floor","ECO3-32":"Alpine Floor","ECO15-10":"Alpine Floor","ECO5-36":"Alpine Floor","ECO15-9":"Alpine Floor","ECO5-29":"Alpine Floor","ECO5-35":"Alpine Floor","ECO20-5":"Alpine Floor","ECO20-11":"Alpine Floor","ATF43":"Art East","ECO15-6":"Alpine Floor","ECO5-38":"Alpine Floor","ECO3-30":"Alpine Floor","ECO3-33":"Alpine Floor","ECO15-4":"Alpine Floor","ATP43":"Art East","ECO11-1102":"Alpine Floor","ECO5-34":"Alpine Floor","1034-06":"Alpine Floor","ECO11-1002":"Alpine Floor","ECO11-102":"Alpine Floor","ECO11-1202":"Alpine Floor","ECO11-1302":"Alpine Floor","ECO11-1802":"Alpine Floor","ECO11-202":"Alpine Floor","ECO11-2202":"Alpine Floor","ECO11-2402":"Alpine Floor","ECO11-2502":"Alpine Floor","ECO11-2602":"Alpine Floor","ECO11-2702":"Alpine Floor","ECO11-302":"Alpine Floor","ECO11-402":"Alpine Floor","ECO15-3":"Alpine Floor","ECO15-8":"Alpine Floor","ECO15-2":"Alpine Floor","ECO15-11":"Alpine Floor","ECO15-5":"Alpine Floor","ECO5-14":"Alpine Floor","ECO5-16":"Alpine Floor","ECO5-17":"Alpine Floor","ECO5-19":"Alpine Floor","ECO5-1":"Alpine Floor","ECO5-23":"Alpine Floor","ECO5-27":"Alpine Floor","ECO5-28":"Alpine Floor","ECO5-4":"Alpine Floor","ECO5-25":"Alpine Floor","ECO5-30":"Alpine Floor","ECO5-33":"Alpine Floor","ECO5-37":"Alpine Floor","ECO5-39":"Alpine Floor","ECO20-10":"Alpine Floor","ECO20-9":"Alpine Floor","ECO20-2":"Alpine Floor","ECO20-8":"Alpine Floor","ECO20-4":"Alpine Floor","ECO20-3":"Alpine Floor","ECO20-6":"Alpine Floor","ECO20-1":"Alpine Floor","ECO20-7":"Alpine Floor","ECO3-14":"Alpine Floor","ECO3-31":"Alpine Floor","ECO3-15":"Alpine Floor","ECO3-37":"Alpine Floor","ECO3-38":"Alpine Floor","ECO3-39":"Alpine Floor","ECO3-19":"Alpine Floor","ECO3-1":"Alpine Floor","ECO3-21":"Alpine Floor","ECO3-22":"Alpine Floor","ECO3-23":"Alpine Floor","ECO3-25":"Alpine Floor","ECO3-34":"Alpine Floor","ECO3-29":"Alpine Floor","ECO3-35":"Alpine Floor","ECO3-27":"Alpine Floor","ECO3-36":"Alpine Floor","1003-4":"Norland","1003-3":"Norland","1003-13":"Norland","ECO15-12":"Alpine Floor","ECO15-18":"Alpine Floor","ECO11-1502":"Alpine Floor","ECO3-28":"Alpine Floor","ECO15-13":"Alpine Floor","ECO16-31":"Alpine Floor","ECO15-14":"Alpine Floor","ECO15-15":"Alpine Floor","ECO15-16":"Alpine Floor","ECO15-17":"Alpine Floor","ECO15-19":"Alpine Floor","ECO15-20":"Alpine Floor","ECO15-21":"Alpine Floor","ECO15-22":"Alpine Floor","ECO16-28":"Alpine Floor","ECO11-702":"Alpine Floor","ECO11-802":"Alpine Floor","ECO11-902":"Alpine Floor","ECO5-15":"Alpine Floor","ECO5-22":"Alpine Floor","MSAG08":"MyStep","MSAG07":"MyStep","MSAG04":"MyStep","MSAG01":"MyStep","MSAG05":"MyStep","MSAG02":"MyStep","MSAG03":"MyStep","MSAG06":"MyStep","AF2511PG":"AquaFloor","AF2512PG":"AquaFloor","AF2513PG":"AquaFloor","AF2514PG":"AquaFloor","AF2515PG":"AquaFloor","AF2516PG":"AquaFloor","AF2517PG":"AquaFloor","AF2518PG":"AquaFloor","AF2519PG":"AquaFloor","AF2520PG":"AquaFloor","AF8001XL":"AquaFloor","AF8002XL":"AquaFloor","AF8003XL":"AquaFloor","AF8004XL":"AquaFloor","AF8005XL":"AquaFloor","AF8006XL":"AquaFloor","AF8007XL":"AquaFloor","AF8008XL":"AquaFloor","AF8009XL":"AquaFloor","AF8010XL":"AquaFloor","AF6031":"AquaFloor","AF6032":"AquaFloor","AF6033":"AquaFloor","AF6034":"AquaFloor","AF6041":"AquaFloor","AF6042":"AquaFloor","AF6043":"AquaFloor","AF6051":"AquaFloor","AF6052":"AquaFloor","AF6053":"AquaFloor","AF2501PG":"AquaFloor","AF2502PG":"AquaFloor","AF2503PG":"AquaFloor","AF2504PG":"AquaFloor","AF2505PG":"AquaFloor","AF2506PG":"AquaFloor","AF2507PG":"AquaFloor","AF2508PG":"AquaFloor","AF2509PG":"AquaFloor","AF2510PG":"AquaFloor","AF7001VS":"AquaFloor","AF7002VS":"AquaFloor","AF7003VS":"AquaFloor","AF7004VS":"AquaFloor","AF7005VS":"AquaFloor","AF5504":"AquaFloor","AF5516":"AquaFloor","AF5517":"AquaFloor","AF2551PGCH":"AquaFloor","AF2552PGCH":"AquaFloor","AF2553PGCH":"AquaFloor","AF2554PGCH":"AquaFloor","AF2555PGCH":"AquaFloor","AF2556PGCH":"AquaFloor","AF2557PGCH":"AquaFloor","AF2558PGCH":"AquaFloor","AF2559PGCH":"AquaFloor","AF2560PGCH":"AquaFloor","ABSPC171":"Avers Boden","ABSPC942":"Avers Boden","ABSPC312":"Avers Boden","ABSPC017":"Avers Boden","ABSPC043":"Avers Boden","ABSPC099":"Avers Boden","ABSPC216":"Avers Boden","ABSPC237":"Avers Boden","ABSPC202":"Avers Boden","ABSPC018":"Avers Boden","ABSPC824":"Avers Boden","AF7005":"AquaFloor"};
+function fold(t){return String(t??"").normalize("NFKC").toLowerCase().replace(/ё/g,"е").replace(/[^\p{L}\p{N}]+/gu," ").trim();}
+function codeTokens(t){return [...String(t).normalize("NFKC").toUpperCase().replace(/[–—]/g,"-").matchAll(/(?:ECO|ЕСО)\s*-?\s*\d{1,2}\s*-\s*\d{1,4}|\b(?:ABSPC|AF|MSAG)\d+[A-Z]*\b|(?:ATC|АТС|ATF|АТФ|ATP|АТР)\s*\d+(?:-\d+)?|\bDE\s*\d{4}-\d{2}|\b(?:1003|1034|1067|1056|1023|1012)-\d{1,2}\b/g)].map(m=>m[0].replace(/\s/g,"").replace(/^ЕСО/,"ECO").replace(/^ECO-/,"ECO").replace(/^АТС/,"ATC").replace(/^АТФ/,"ATF").replace(/^АТР/,"ATP"));}
+function identifyBrand(title){
+  const t=normalize(title), f=" "+fold(title)+" ";
+  const direct=BRAND_DICT.find(([,aliases])=>aliases.some(a=>f.includes(" "+fold(a)+" ")))?.[0];
+  if(direct)return {brand:direct,brandSource:"Название"};
+  const inferred=[...new Set(codeTokens(title).map(k=>BRAND_CODES[k]).filter(Boolean))];
+  if(inferred.length===1)return {brand:inferred[0],brandSource:"Артикул из выборки"};
+  if(inferred.length>1)return {brand:"Не определён",brandSource:"Конфликт артикулов"};
+  const rules=[
+    ["Art East",/(?:^|[^\p{L}\p{N}])(?:atc|атс|atf|атф|atp|атр)(?:\s*\d|(?![\p{L}\p{N}]))|\bart\s+(?:tile|click)\b/iu],
+    ["Alpine Floor",/(?:^|[^\p{L}\p{N}])(?:eco|есо)[\s-]*(?:3|5|6|11|15|16|20)-\d{1,4}/iu],
+    ["Avers Boden",/\babspc\d{3,}/i],["AquaFloor",/\baf\d{4}[a-z]*\b/i],
+    ["Wonderful Vinyl Floor",/\bnatural relief\s+de\s*\d{4}-\d{2}/i],["MyStep",/\bmsag\d{2,}/i],["Tarkett",/\b(?:lounge|blues)\s+dryback\b/i]
+  ];
+  const matched=rules.filter(([,re])=>re.test(t));
+  return matched.length===1?{brand:matched[0][0],brandSource:"Предположение по серии"}:{brand:"Не определён",brandSource:""};
+}
+function inferPriceUnit(priceText,title){
+  const parsed=parsePrice(priceText);
+  if(parsed.unit!=="unknown")return {...parsed,source:"Цена"};
+  const t=normalize(title);
+  const patterns=[
+    ["m2",/(?:цен[аы]\s*[:=]?\s*(?:за\s*)?|(?:^|[^\p{L}])за\s+|(?:₽|руб\.?|р\.)\s*\/\s*)(?:1\s*)?(?:м\s*2|м\^2|кв\.?\s*м(?:етр(?:а)?)?|m2)(?![\p{L}\p{N}])/iu],
+    ["pack",/(?:цен[аы]\s*[:=]?\s*(?:за\s*)?|(?:^|[^\p{L}])за\s+|(?:₽|руб\.?|р\.)\s*\/\s*)(?:1\s*)?(?:упаковк[уаи]|пачк[уаи]|коробк[уаи]|уп\.?)(?![\p{L}\p{N}])/iu],
+    ["piece",/(?:цен[аы]\s*[:=]?\s*(?:за\s*)?|(?:^|[^\p{L}])за\s+|(?:₽|руб\.?|р\.)\s*\/\s*)(?:1\s*)?(?:шт\.?|штук[уа]?)(?![\p{L}\p{N}])/iu]
+  ];
+  const found=patterns.filter(([,re])=>re.test(t));
+  return found.length===1?{...parsed,unit:found[0][0],source:"Название"}:{...parsed,source:"Не указана"};
+}
 function classify(title) {
   const t=normalize(title);
-  const dict=[
-    ["Alpine Floor",["alpine floor","альпайн флор","alpinefloor"]],
-    ["Art East",["art east","arteast","арт ист"]],
-    ["Tarkett",["tarkett","таркетт","таркет"]],
-    ["Fine Floor",["fine floor","finefloor","файн флор"]],
-    ["Vinilam",["vinilam","винилам"]],
-    ["Quick-Step",["quick-step","quick step","quickstep","квик степ"]],
-    ["Fargo",["fargo","фарго"]],["Wonderful Vinyl Floor",["wonderful vinyl floor","wonderful vinyl"]],
-    ["AquaFloor",["aquafloor","aqua floor","аквафлор"]],["Moduleo",["moduleo","модулео"]],
-    ["Refloor",["refloor","рефлор"]],["Decoria",["decoria","декория"]],
-    ["Floorwood",["floorwood","флорвуд"]],["Classen",["classen","классен"]],
-    ["Kronospan",["kronospan","кроношпан"]],["Egger",["egger","эггер"]],
-    ["Синтерос",["синтерос","sinteros"]],["Juteks",["juteks","ютекс"]],
-    ["IVC",["ivc"]],["Ideal",["ideal","идеал"]],["Grabo",["grabo","грабo"]],
-    ["Boden",["boden"]],["Lamiwood",["lamiwood"]],["Aberhof",["aberhof"]],
-    ["Hoffmann",["hoffmann","hoffman"]],["Stone Floor",["stone floor"]],["Salag",["salag","салаг"]]
-  ];
-  const brand=dict.find(([,aliases])=>aliases.some(a=>(" "+t.replace(/[^\p{L}\p{N}]+/gu," ")+" ").includes(" "+a.replace(/[^\p{L}\p{N}]+/gu," ")+" ")))?.[0]||"Не определён";
-  const type=/(^|[^a-z])spc([^a-z]|$)|спс/.test(t)?"SPC":/(^|[^a-z])wpc([^a-z]|$)/.test(t)?"WPC":/(^|[^a-z])mpl([^a-z]|$)/.test(t)?"MPL":/(^|[^a-z])lvt([^a-z]|$)/.test(t)?"LVT":/ламинат/.test(t)?"Ламинат":/линолеум/.test(t)?"Линолеум":/керамогранит/.test(t)?"Керамогранит":/плинтус/.test(t)?"Плинтус":/пвх|кварц.?винил|винилов/.test(t)?"ПВХ (не уточнён)":"Не определён";
-  const installation=/клеев/.test(t)?"Клеевая":/замков/.test(t)?"Замковая":"";
+  const {brand,brandSource}=identifyBrand(title);
+  const type=/(^|[^a-z])spc([^a-z]|$)|спс/.test(t)?"SPC":/(^|[^a-z])wpc([^a-z]|$)/.test(t)?"WPC":/(^|[^a-z])mpl([^a-z]|$)|минерально[ -]полимерн/.test(t)?"MPL":/(^|[^a-z])lvt([^a-z]|$)/.test(t)?"LVT":/керамогранит/.test(t)?"Керамогранит":/линолеум/.test(t)?"Линолеум":/подложк/.test(t)?"Подложка":/плинтус/.test(t)?"Плинтус":/пвх|кварц[ -]?винил|винилов/.test(t)?"ПВХ (не уточнён)":/ламинат/.test(t)?"Ламинат":"Не определён";
+  const installation=/клеев|\bglue\b|\bdryback\b/.test(t)?"Клеевая":/замков|\bclick\b|(?:^|[^\p{L}])замок(?![\p{L}])/u.test(t)?"Замковая":"";
   const wear=t.match(/(?:^|[^\d])(2[1-3]|3[1-4]|4[1-3])\s*(?:кл(?:асс)?\.?)(?![а-я])/u)||t.match(/класс\s*(2[1-3]|3[1-4]|4[1-3])(?!\d)/u);
-  const thickness=t.match(/(?:толщина\s*[:=]?\s*|^|[\s,(])(\d{1,2}(?:[.,]\d{1,2})?)\s*мм(?![а-я])/u);
+  const protect=t.match(/(?:защ(?:итный)?\.?\s*(?:сл(?:ой)?\.?|защита)\s*[:=]?\s*|защ\.?\s*)(0[.,]\d{1,2})(?:\s*(?:мм|mm))?/u)||t.match(/(0[.,]\d{1,2})\s*(?:мм|mm)?\s*защ\.?/u);
+  const dim=t.match(/(\d{1,4}(?:[.,]\d+)?)\s*[xх×*]\s*(\d{1,4}(?:[.,]\d+)?)\s*[xх×*]\s*(\d{1,4}(?:[.,]\d+)?)\s*(?:мм|mm)/u);
+  const explicitThickness=t.match(/толщин[аы]\s*[:=]?\s*(\d{1,2}(?:[.,]\d{1,2})?)\s*(?:мм|mm)/u);
+  const plainThickness=t.match(/(?:^|[\s,(])([1-9]\d?(?:[.,]\d{1,2})?)\s*(?:мм|mm)(?![а-яa-z])/u);
+  const dimThickness=dim?dim.slice(1).map(x=>Number(x.replace(",","."))).filter(x=>x>=1&&x<=25).sort((a,b)=>a-b)[0]:null;
+  const thickness=explicitThickness?.[1]||(dimThickness!=null?String(dimThickness):plainThickness?.[1]||"");
+  const area=[...t.matchAll(/(?:^|[^\d.,])(\d{1,2}(?:[.,]\d{1,5})?)\s*(?:м\s*2|m2|кв\.?\s*м|м\.?\s*кв\.?)(?![\p{L}\p{N}])/gu)].filter(m=>!/(?:за|цена)\s*$/u.test(t.slice(0,m.index+1))).map(m=>m[1]).filter(x=>Number(x.replace(",","."))>0);
+  const packCount=t.match(/(?:1\s*(?:уп\.?\s*)?\/\s*|1\s*уп\s*[:=]\s*)(\d+)\s*(?:шт|штук)?/u);
+  const bevel=/без\s+фаск/.test(t)?"Без фаски":/с\s+фаск|\b(?:4v|2v)\b|фаск[аи]|\bbevel\b/.test(t)?"С фаской":"";
   const sku=t.match(/(?:арт(?:икул)?\.?|sku)\s*[:№#-]?\s*([a-zа-я0-9][a-zа-я0-9._/-]{2,})/iu);
-  return {brand,type,installation,wear:wear?.[1]||"",thickness:thickness?.[1]||"",sku:sku?.[1]&&/\d/.test(sku[1])?sku[1]:""};
+  return {brand,brandSource,type,installation,wear:wear?.[1]||"",thickness,protectiveLayer:protect?.[1]||"",packArea:area.at(-1)||"",packCount:packCount?.[1]||"",bevel,sku:sku?.[1]&&/\d/.test(sku[1])?sku[1]:""};
 }
 
 function reportApp(payload) {
@@ -59,7 +401,7 @@ function reportApp(payload) {
   const filename="farpost_"+meta.finishedAt.slice(0,10);
   const state={tab:"overview",page:1,sort:"sellerCount",own:"Большой ПАПА",assume:false,unit:"m2"};
   const header=e("header");
-  add(header,e("div","FP-ITTERATOR / 2.2","eyebrow"),e("h1",meta.category),e("p",new Date(meta.finishedAt).toLocaleString("ru-RU")+" · "+meta.reason+" · "+meta.attempts+" прокруток","muted"));
+  add(header,e("div","FP-ITTERATOR / 2.3","eyebrow"),e("h1",meta.category),e("p",new Date(meta.finishedAt).toLocaleString("ru-RU")+" · "+meta.reason+" · "+meta.attempts+" прокруток","muted"));
   if(!meta.quiet||meta.errors||meta.resumed||!meta.startedAtTop) add(header,e("p","Внимание: возможен неполный или смешанный сбор. Исчезновение объявления не означает продажу. Ошибок: "+meta.errors+(meta.resumed?" · восстановлен черновик":"")+(!meta.startedAtTop?" · запуск не с начала страницы":""),"notice"));
   else add(header,e("p",meta.completion==="last-page"?"Достигнута последняя страница Farpost. Возможны изменения выдачи во время сбора.":"Достигнут счётчик Farpost. Возможны изменения выдачи во время сбора.","muted"));
   if(meta.expected!=null)add(header,e("p","Уникальных объявлений: "+items.length+" · по счётчику Farpost: "+meta.expected+(meta.lastPage?" · страница "+meta.lastPage+(meta.totalPages?" / "+meta.totalPages:""):""),"muted"));
@@ -80,12 +422,12 @@ function reportApp(payload) {
   const assume=e("input");assume.type="checkbox";
   const assumeLabel=add(e("label",null,"check"),assume,e("span","Считать цены без единицы ценами за м² (предположение)"));
   const own=input("Название своего магазина");own.value=state.own;
-  const priceUnit=select([["m2","Аналитика: за м²"],["pack","Аналитика: за упаковку"],["piece","Аналитика: за штуку"],["unknown","Аналитика: неизвестная единица"]]);
-  add(controls,q,seller,brand,type,unit,min,max,priceUnit,own,assumeLabel,btn("Сбросить",()=>{q.value=seller.value=brand.value=type.value=unit.value=min.value=max.value="";assume.checked=false;priceUnit.value="m2";changed();}));
+  const priceUnit=select([["auto","Аналитика: авто"],["m2","Аналитика: за м²"],["pack","Аналитика: за упаковку"],["piece","Аналитика: за штуку"],["unknown","Аналитика: цена как на сайте (ед. неизвестна)"]]);
+  add(controls,q,seller,brand,type,unit,min,max,priceUnit,own,assumeLabel,btn("Сбросить",()=>{q.value=seller.value=brand.value=type.value=unit.value=min.value=max.value="";assume.checked=false;priceUnit.value="auto";changed();}));
   root.append(controls);
   const exports=e("div",null,"actions");
   function csv(rows) {
-    const keys=["id","title","seller","brand","type","installation","wear","thickness","sku","priceText","priceNumeric","priceUnit","priceKind","views","date","delivery","href","img"];
+    const keys=["id","title","seller","brand","brandSource","type","installation","wear","thickness","protectiveLayer","packArea","packCount","bevel","sku","priceText","priceNumeric","priceUnit","priceUnitSource","priceKind","views","date","delivery","href","img"];
     const cell=v=>{let s=String(v??"");if(/^[\s]*[=+\-@\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
     return "\ufeff"+[keys.join(";"),...rows.map(x=>keys.map(k=>cell(x[k])).join(";"))].join("\r\n");
   }
@@ -100,6 +442,8 @@ function reportApp(payload) {
   for(const [k,v] of Object.entries(tabNames)){const b=btn(v,()=>{state.tab=k;state.page=1;render();});tabButtons[k]=b;tabs.append(b);}
   const content=e("main");root.append(tabs,content);
   const effectiveUnit=x=>assume.checked&&x.priceUnit==="unknown"?"m2":x.priceUnit;
+  let analysisUnit="unknown";
+  function pickUnit(rows){const counts={m2:0,pack:0,piece:0,unknown:0};for(const x of rows){const k=effectiveUnit(x);if(x.priceKind==="exact"&&Number.isFinite(x.priceNumeric)&&x.priceNumeric>0&&Object.hasOwn(counts,k))counts[k]++;}return Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0];}
   const ownMatch=x=>!!norm(own.value)&&norm(x.seller).includes(norm(own.value));
   function filtered(){
     const tokens=norm(q.value).split(" ").filter(Boolean);
@@ -109,11 +453,11 @@ function reportApp(payload) {
       return tokens.every(t=>hay.includes(t))&&(!seller.value||x.seller===seller.value)&&(!brand.value||x.brand===brand.value)&&(!type.value||x.type===type.value)&&(!unit.value||effectiveUnit(x)===unit.value)&&(!min.value||(p!=null&&p>=Number(min.value)))&&(!max.value||(p!=null&&p<=Number(max.value)));
     });
   }
-  function prices(rows){return rows.filter(x=>effectiveUnit(x)===priceUnit.value&&x.priceKind==="exact"&&x.priceNumeric!=null).map(x=>x.priceNumeric).sort((a,b)=>a-b);}
+  function prices(rows){return rows.filter(x=>effectiveUnit(x)===analysisUnit&&x.priceKind==="exact"&&Number.isFinite(x.priceNumeric)&&x.priceNumeric>0).map(x=>x.priceNumeric).sort((a,b)=>a-b);}
   function stats(rows){const p=prices(rows),n=p.length;return {n,min:n?p[0]:null,max:n?p[n-1]:null,median:n?(p[Math.floor((n-1)/2)]+p[Math.floor(n/2)])/2:null,mean:n?p.reduce((a,b)=>a+b,0)/n:null,views:rows.reduce((s,x)=>s+(x.views||0),0),knownViews:rows.filter(x=>x.views!=null).length};}
   function group(rows,key){const m=new Map();for(const x of rows){const k=key(x);if(!m.has(k))m.set(k,[]);m.get(k).push(x);}return [...m].sort((a,b)=>b[1].length-a[1].length);}
   function card(label,value){return add(e("div",null,"metric"),e("small",label),e("strong",value));}
-  function metrics(rows){const s=stats(rows);return add(e("div",null,"metrics"),card("Объявления",fmt(rows.length)),card("Продавцы",fmt(new Set(rows.map(x=>x.seller)).size)),card("Медиана · "+units[priceUnit.value],fmt(s.median)),card("Средняя · "+units[priceUnit.value],fmt(s.mean)),card("Сопоставимых цен",fmt(s.n)),card("Просмотры (известные)",fmt(s.views)));}
+  function metrics(rows){const s=stats(rows);return add(e("div",null,"metrics"),card("Объявления",fmt(rows.length)),card("Продавцы",fmt(new Set(rows.map(x=>x.seller)).size)),card("Медиана · "+units[analysisUnit],fmt(s.median)),card("Средняя · "+units[analysisUnit],fmt(s.mean)),card("Сопоставимых цен",fmt(s.n)),card("Просмотры (известные)",fmt(s.views)));}
   function table(headers){const t=e("table"),tr=e("tr");headers.forEach(h=>tr.append(e("th",h)));t.append(add(e("thead"),tr));const b=e("tbody");t.append(b);return {wrap:add(e("div",null,"tablewrap"),t),body:b};}
   function row(body,values){const tr=e("tr");for(const v of values){const td=e("td");if(v instanceof Node)td.append(v);else td.textContent=String(v??"—");tr.append(td);}body.append(tr);return tr;}
   function listingTable(rows,host,paged=true){
@@ -124,7 +468,7 @@ function reportApp(payload) {
       const size=100,pages=Math.max(1,Math.ceil(arr.length/size));page=Math.min(page,pages);
       const t=table(["Фото","Объявление","Продавец","Бренд / тип","Цена как на сайте","Единица","Просмотры","Дата","Доставка"]);
       for(const x of arr.slice(paged?(page-1)*size:0,paged?page*size:arr.length)){const ph=e("span","—");const url=safeUrl(x.img);if(url){const im=e("img");im.src=url;im.loading="lazy";im.referrerPolicy="no-referrer";im.alt="Фото";im.onerror=()=>im.replaceWith(e("span","—"));ph.replaceChildren(im);}
-        const tr=row(t.body,[ph,anchor(x),x.seller,[x.brand,x.type,x.installation,x.wear?x.wear+" кл.":"",x.thickness?x.thickness+" мм":""].filter(Boolean).join(" · "),x.priceText||"—",units[effectiveUnit(x)],fmt(x.views),x.date||"—",x.delivery||"—"]);if(ownMatch(x))tr.classList.add("own");
+        const tr=row(t.body,[ph,anchor(x),x.seller,[x.brand,x.brandSource&&x.brandSource!=="Название"?"("+x.brandSource+")":"",x.type,x.installation,x.wear?x.wear+" кл.":"",x.thickness?x.thickness+" мм":"",x.protectiveLayer?"защ. "+x.protectiveLayer+" мм":"",x.packArea?"уп. "+x.packArea+" м²":"",x.packCount?x.packCount+" шт./уп.":"",x.bevel].filter(Boolean).join(" · "),x.priceText||"—",units[effectiveUnit(x)],fmt(x.views),x.date||"—",x.delivery||"—"]);if(ownMatch(x))tr.classList.add("own");
       }
       place.replaceChildren(t.wrap);const back=btn("Назад",()=>{page--;draw();}),next=btn("Далее",()=>{page++;draw();});back.disabled=page<=1;next.disabled=page>=pages;pager.replaceChildren(back,e("span",`${page} / ${pages} · ${fmt(arr.length)} объявлений`),next);
     };sort.onchange=()=>{page=1;draw();};draw();
@@ -133,8 +477,8 @@ function reportApp(payload) {
   function sellerView(rows,host){for(const [name,arr] of group(rows,x=>x.seller)){const s=stats(arr),details=e("details",null,"panel"),summary=e("summary");if(ownMatch(arr[0]))details.classList.add("own");add(summary,e("strong",name),e("span",`${fmt(arr.length)} объявл. · ${(100*arr.length/Math.max(1,rows.length)).toFixed(1)}% выборки · медиана ${fmt(s.median)} · ${fmt(s.views)} просмотров`,"muted"));const body=e("div");details.append(summary,body);let built=false;details.addEventListener("toggle",()=>{if(details.open&&!built){built=true;const tags=e("div",null,"actions");for(const [b,xx] of group(arr,x=>x.brand).slice(0,8))tags.append(btn(b+" · "+xx.length,()=>{brand.value=b;seller.value=name;changed();}));body.append(tags);listingTable(arr,body);}});host.append(details);}}
   function overview(rows,host){
     host.append(metrics(rows));
-    const s=stats(rows),panel=add(e("section",null,"panel"),e("h2","Цены: "+units[priceUnit.value]),e("p","Только точные цены одной единицы. Неуказанные единицы не смешиваются автоматически.","muted"),e("p",`Минимум ${fmt(s.min)} · максимум ${fmt(s.max)} · медиана ${fmt(s.median)} · ${fmt(s.n)} цен`));
-    const limits=priceUnit.value==="m2"?[1000,1500,2000,2500,3500]:[1000,3000,5000,10000,20000];
+    const s=stats(rows),panel=add(e("section",null,"panel"),e("h2","Цены: "+units[analysisUnit]),e("p","Точные цены выбранной группы; цены других единиц не смешиваются. Для неизвестных единиц сравниваются опубликованные суммы, а не цена за м².","muted"),e("p",`Минимум ${fmt(s.min)} · максимум ${fmt(s.max)} · медиана ${fmt(s.median)} · ${fmt(s.n)} цен`));
+    const limits=(analysisUnit==="m2"||analysisUnit==="unknown")?[1000,1500,2000,2500,3500,5000]:[1000,3000,5000,10000,20000];
     const counts=Array(limits.length+1).fill(0);prices(rows).forEach(p=>{const i=limits.findIndex(n=>p<n);counts[i<0?limits.length:i]++;});
     bars(panel,limits.map((n,i)=>i?fmt(limits[i-1])+"–"+fmt(n):"До "+fmt(n)).concat("От "+fmt(limits.at(-1))),counts);host.append(panel);
     const leaders=group(rows,x=>x.seller).slice(0,20);const p=add(e("section",null,"panel"),e("h2","Лидеры по количеству объявлений"));bars(p,leaders.map(x=>x[0]),leaders.map(x=>x[1].length));host.append(p);
@@ -143,7 +487,8 @@ function reportApp(payload) {
   }
   function compareView(rows,host){
     host.append(e("p","Кандидаты на одинаковый товар: совпадают нормализованные полные названия либо явно указанный артикул и распознанный бренд. Сверяйте коллекцию, декор, характеристики и комплектацию вручную. Сравнение только точных цен одинаковой единицы.","notice"));
-    const eligible=rows.filter(x=>x.priceNumeric!=null&&x.priceKind==="exact"&&effectiveUnit(x)===priceUnit.value&&priceUnit.value!=="unknown");
+    if(analysisUnit==="unknown"){host.append(e("p","Для сравнения одинаковых товаров выберите подтверждённую единицу или включите предположение о цене за м², если уверены в нём.","notice"));return;}
+    const eligible=rows.filter(x=>Number.isFinite(x.priceNumeric)&&x.priceNumeric>0&&x.priceKind==="exact"&&effectiveUnit(x)===analysisUnit);
     const groups=group(eligible,x=>x.sku&&x.brand!=="Не определён"?"sku:"+norm(x.brand)+" "+norm(x.sku)+" "+norm(x.type):"title:"+norm(x.title)).filter(([,arr])=>new Set(arr.map(x=>x.seller)).size>1);
     const t=table(["Товар / продавцы","Мин.","Макс.","Разница","Предложения"]);
     for(const [,arr] of groups){const sorted=arr.slice().sort((a,b)=>a.priceNumeric-b.priceNumeric),lo=sorted[0],hi=sorted.at(-1);const links=e("div");sorted.forEach(x=>links.append(add(e("div"),anchor({...x,title:x.seller+" · "+fmt(x.priceNumeric)}))));row(t.body,[lo.title,fmt(lo.priceNumeric),fmt(hi.priceNumeric),fmt(hi.priceNumeric-lo.priceNumeric),links]);}
@@ -164,11 +509,14 @@ function reportApp(payload) {
   function render(){
     for(const [k,b] of Object.entries(tabButtons))b.classList.toggle("active",k===state.tab);
     content.replaceChildren();const rows=filtered();
+    analysisUnit=priceUnit.value==="auto"?pickUnit(rows):priceUnit.value;
+    const n=prices(rows).length;
+    content.append(e("p","Аналитика цен: "+units[analysisUnit]+" · "+fmt(n)+" точных цен."+(analysisUnit==="unknown"?" Единица измерения не подтверждена, цены взяты как указаны в объявлениях.":assume.checked&&analysisUnit==="m2"?" Включено предположение: цены без единицы считаются за м².":""),"notice"));
     content.append(e("p",`Показано ${fmt(rows.length)} из ${fmt(items.length)} объявлений`,"muted"));
     if(state.tab==="overview")overview(rows,content);
     else if(state.tab==="sellers"){const actions=e("div",null,"actions");const body=e("div");add(actions,btn("Развернуть первые 10",()=>[...body.querySelectorAll("details")].slice(0,10).forEach(d=>d.open=true)),btn("Свернуть все",()=>body.querySelectorAll("details").forEach(d=>d.open=false)));content.append(actions,body);sellerView(rows,body);}
     else if(state.tab==="all")listingTable(rows,content);
-    else if(state.tab==="brands"){const t=table(["Бренд","Объявлений","Продавцов","Медиана · "+units[priceUnit.value]]);for(const [b,arr] of group(rows,x=>x.brand))row(t.body,[btn(b,()=>{brand.value=b;state.tab="all";changed();}),fmt(arr.length),fmt(new Set(arr.map(x=>x.seller)).size),fmt(stats(arr).median)]);content.append(t.wrap);}
+    else if(state.tab==="brands"){const t=table(["Бренд","Объявлений","Продавцов","Медиана · "+units[analysisUnit]]);for(const [b,arr] of group(rows,x=>x.brand))row(t.body,[btn(b,()=>{brand.value=b;state.tab="all";changed();}),fmt(arr.length),fmt(new Set(arr.map(x=>x.seller)).size),fmt(stats(arr).median)]);content.append(t.wrap);}
     else if(state.tab==="compare")compareView(rows,content);
     else if(state.tab==="history")historyView(content);
     else if(state.tab==="own"){const mine=rows.filter(ownMatch),others=rows.filter(x=>!ownMatch(x));content.append(e("h2","Мой магазин: "+own.value),metrics(mine),e("h2","Остальные продавцы"),metrics(others));if(!mine.length)content.append(e("p","Уточните название магазина в поле над отчётом.","notice"));listingTable(mine,content);}
@@ -181,7 +529,7 @@ function reportApp(payload) {
 
 async function collector() {
   "use strict";
-  const VERSION="2.2.0";
+  const VERSION="2.3.0";
   const config={scrollDelay:2000,maxAttempts:200,quietMs:30000,endGraceMs:4000,countGraceMs:4000,checkpointEvery:5};
   const ROW=".bull-list-item-js";
   if(window.__fpIteratorRunning){console.warn("[FP] Парсер уже запущен.");return;}
@@ -237,14 +585,14 @@ async function collector() {
       const u=new URL(href,location.href),id=u.pathname.match(/(\d{5,})\.html$/)?.[1]||u.origin+u.pathname;
       const old=data.get(id);
       const priceText=textOf(row,'[data-role="price"]');
-      const p=parsePrice(priceText);
+      const p=inferPriceUnit(priceText,title);
       const viewsText=textOf(row,".nano-eye-text"),views=viewsText&&/\d/.test(viewsText)?Number(viewsText.replace(/[^\d]/g,"")):null;
       const seller=textOf(row,".ellipsis-text__left-side")||old?.seller||"Продавец не указан";
       let delivery=textOf(row,".bull-local-delivery");if(/бесплатно/i.test(delivery))delivery="Бесплатно";else delivery=delivery.replace(/доставка по городу/i,"").trim();
       const im=row.querySelector("img");const imgCandidates=im?[im.getAttribute("data-src"),im.getAttribute("data-original"),im.currentSrc,im.getAttribute("src")]:[];
       const img=imgCandidates.filter(Boolean).map(urlOf).find(x=>x&&!/placeholder|blank\.gif|spacer\.gif/i.test(x))||old?.img||"";
       const cls=classify(title);
-      const obj={id,title,href:u.href,priceText:priceText||old?.priceText||"",priceNumeric:priceText?p.value:old?.priceNumeric??null,priceUnit:priceText?p.unit:old?.priceUnit||"unknown",priceKind:priceText?p.kind:old?.priceKind||"exact",views:views??old?.views??null,date:textOf(row,".date")||old?.date||"",seller,delivery:delivery||old?.delivery||"",img,...cls};
+      const obj={id,title,href:u.href,priceText:priceText||old?.priceText||"",priceNumeric:priceText?p.value:old?.priceNumeric??null,priceUnit:priceText?p.unit:old?.priceUnit||"unknown",priceKind:priceText?p.kind:old?.priceKind||"exact",priceUnitSource:priceText?p.source:old?.priceUnitSource||"Не указана",views:views??old?.views??null,date:textOf(row,".date")||old?.date||"",seller,delivery:delivery||old?.delivery||"",img,...cls};
       data.set(id,obj);sellerNames.add(seller);
       if(!old)lastNewAt=Date.now();
     }catch(e){warn(e);}
@@ -270,7 +618,7 @@ async function collector() {
     const json=JSON.stringify(payload).replace(/</g,"\\u003c").replace(/\u2028/g,"\\u2028").replace(/\u2029/g,"\\u2029");
     const script="("+reportApp.toString()+")("+json+");";
     const css=`*{box-sizing:border-box}body{margin:0;background:#f2f5f6;color:#17282d;font:14px/1.5 system-ui,sans-serif}#app{max-width:1500px;margin:auto;padding:24px}header{margin-bottom:20px}h1{font-size:28px;line-height:1.2;margin:8px 0}h2{font-size:18px;margin:12px 0}p{margin:8px 0}.eyebrow{font-weight:750;color:#057b82;letter-spacing:1.5px}.muted{color:#60717a}.notice{background:#fff7e7;padding:12px;border-radius:8px;color:#795511}.panel,.metric{background:white;border:1px solid #dce5e7;border-radius:12px;padding:16px;margin:10px 0}.controls,.actions,.tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}input,select,button{font:inherit;border:1px solid #cbd9dc;background:white;color:inherit;padding:8px 11px;border-radius:8px;max-width:100%}input[type=number]{width:120px}button{cursor:pointer}button:hover,button.active{background:#057f86;color:white;border-color:#057f86}button:disabled{opacity:.45;cursor:default}.check{display:flex;align-items:center;gap:6px}.tabs{position:sticky;top:0;background:#f2f5f6;padding:10px 0;z-index:2}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.metric{margin:0}.metric small{display:block;color:#60717a}.metric strong{display:block;font-size:25px;color:#057f86}.tablewrap{overflow:auto;background:white;border:1px solid #dce5e7;border-radius:10px;margin:12px 0}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e8edef;vertical-align:middle}th{background:#edf3f4;white-space:nowrap}td img{width:64px;height:48px;object-fit:cover;border-radius:5px}a{color:#057b82;text-decoration:none}a:hover{text-decoration:underline}summary{cursor:pointer;display:flex;gap:14px;flex-wrap:wrap}details[open] summary{margin-bottom:14px}.own{background:#e8f7f5!important}.barrow{display:grid;grid-template-columns:minmax(90px,210px) 1fr 60px;align-items:center;gap:10px;margin:8px 0}.track{height:12px;background:#e8efef;border-radius:8px;overflow:hidden}.fill{height:100%;background:#05959c;border-radius:8px}@media(max-width:600px){#app{padding:12px}.barrow{grid-template-columns:110px 1fr 45px}.tabs{position:static}}`;
-    return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FP-ITTERATOR 2.2</title><style>'+css+'</style></head><body><div id="app"></div><script>'+script+'<\/script></body></html>';
+    return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FP-ITTERATOR 2.3</title><style>'+css+'</style></head><body><div id="app"></div><script>'+script+'<\/script></body></html>';
   }
   try{
     let previous=null;
