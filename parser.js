@@ -1,4 +1,4 @@
-// FP-ITTERATOR 2.1.0 — paste this entire file into the Farpost browser console.
+// FP-ITTERATOR 2.2.0 — paste this entire file into the Farpost browser console.
 (async function FPIterator(){
 function normalize(s) { return String(s??"").normalize("NFKC").replace(/\s+/g," ").trim().toLowerCase().replace(/ё/g,"е"); }
 
@@ -59,10 +59,11 @@ function reportApp(payload) {
   const filename="farpost_"+meta.finishedAt.slice(0,10);
   const state={tab:"overview",page:1,sort:"sellerCount",own:"Большой ПАПА",assume:false,unit:"m2"};
   const header=e("header");
-  add(header,e("div","FP-ITTERATOR / 2.1","eyebrow"),e("h1",meta.category),e("p",new Date(meta.finishedAt).toLocaleString("ru-RU")+" · "+meta.reason+" · "+meta.attempts+" прокруток","muted"));
+  add(header,e("div","FP-ITTERATOR / 2.2","eyebrow"),e("h1",meta.category),e("p",new Date(meta.finishedAt).toLocaleString("ru-RU")+" · "+meta.reason+" · "+meta.attempts+" прокруток","muted"));
   if(!meta.quiet||meta.errors||meta.resumed||!meta.startedAtTop) add(header,e("p","Внимание: возможен неполный или смешанный сбор. Исчезновение объявления не означает продажу. Ошибок: "+meta.errors+(meta.resumed?" · восстановлен черновик":"")+(!meta.startedAtTop?" · запуск не с начала страницы":""),"notice"));
-  else add(header,e("p","Количество собранных карточек совпадает со счётчиком Farpost. Возможны изменения выдачи во время сбора.","muted"));
-  if(meta.expected!=null)add(header,e("p","Собрано "+items.length+" из "+meta.expected+" по счётчику Farpost"+(meta.lastPage?" · страница "+meta.lastPage:""),"muted"));
+  else add(header,e("p",meta.completion==="last-page"?"Достигнута последняя страница Farpost. Возможны изменения выдачи во время сбора.":"Достигнут счётчик Farpost. Возможны изменения выдачи во время сбора.","muted"));
+  if(meta.expected!=null)add(header,e("p","Уникальных объявлений: "+items.length+" · по счётчику Farpost: "+meta.expected+(meta.lastPage?" · страница "+meta.lastPage+(meta.totalPages?" / "+meta.totalPages:""):""),"muted"));
+  if(meta.expected!=null&&items.length!==meta.expected)add(header,e("p","Расхождение со счётчиком Farpost: "+(items.length-meta.expected)+". Счётчик сайта может отличаться от реальной выдачи; карточки не удаляются ради совпадения.","notice"));
   if(meta.storageNote)add(header,e("p",meta.storageNote,"notice"));
   const source=e("a","Исходная выдача Farpost");source.href=safeUrl(meta.url)||"#";source.target="_blank";source.rel="noopener noreferrer";header.append(source);
   root.append(header);
@@ -180,13 +181,13 @@ function reportApp(payload) {
 
 async function collector() {
   "use strict";
-  const VERSION="2.1.0";
-  const config={scrollDelay:2000,maxAttempts:200,quietMs:30000,endGraceMs:6000,countGraceMs:2500,checkpointEvery:5};
+  const VERSION="2.2.0";
+  const config={scrollDelay:2000,maxAttempts:200,quietMs:30000,endGraceMs:4000,countGraceMs:4000,checkpointEvery:5};
   const ROW=".bull-list-item-js";
   if(window.__fpIteratorRunning){console.warn("[FP] Парсер уже запущен.");return;}
   window.__fpIteratorRunning=true;
   let panel,observer,db,stop=false,paused=false,attempts=0,errors=0,resumed=false,quiet=false,storageNote="",reason="Не завершено";
-  let lastNewAt=Date.now(),lastCount=0,idle=0,endSince=0,countSince=0,expected=null,lastPage=null;
+  let lastNewAt=Date.now(),lastCount=0,idle=0,endSince=0,countSince=0,expected=null,lastPage=null,totalPages=null,pagerState="",completion="unconfirmed";
   const data=new Map(),dirty=new Set(),sellerNames=new Set();
   const initialUrl=location.href;
   // Farpost may update the URL as the next batch is appended; allow pagination-only changes.
@@ -197,12 +198,23 @@ async function collector() {
     const counter=document.querySelector("#itemsCount_placeholder");
     const event=jsonData("ctr-viewdir-event");
     const total=nat(counter?.getAttribute("data-count-with-not-exact"))??nat(counter?.getAttribute("data-count"))??nat(event?.exactFeedCount)??nat(jsonData("async-viewdir-data")?.searchResult?.exactMatchesFound);
-    const markers=[...document.querySelectorAll(".viewdirBulletinTable .page-splitter[data-page]")].map(x=>nat(x.dataset.page)).filter(x=>x!=null&&x>0);
-    const highest=markers.length?Math.max(...markers):null;
+    const tables=[...document.querySelectorAll("#bulletins table.viewdirBulletinTable.pageableContent[data-page]")];
+    const pages=[...new Set(tables.map(t=>nat(t.dataset.page)).filter(n=>n!=null&&n>0))].sort((a,b)=>a-b);
+    const highest=pages.at(-1)??null;
+    const infinite=document.querySelector("#bulletins .pager.infinite");
+    const totalPages=nat(infinite?.querySelector(".pageCount")?.textContent?.match(/\d[\d\s\u00a0]*/)?.[0].replace(/\s/g,""))||null;
+    const hidden=!!infinite&&(infinite.hidden||getComputedStyle(infinite).display==="none");
+    const btn=infinite?.querySelector("a.button[href]");
+    let next=null;
+    try{if(btn)next=nat(new URL(btn.href,location.href).searchParams.get("page"));}catch{}
+    const lastTable=tables.find(t=>nat(t.dataset.page)===highest);
+    const lastReady=!!lastTable&&lastTable.classList.contains("dummy-done")&&!!lastTable.querySelector(".bull-list-item-js .bulletinLink");
+    const contiguous=highest!=null&&pages.length===highest&&pages[0]===1;
     const pager=document.querySelector(".pager .pagebar");
     const current=nat(pager?.querySelector("strong.page")?.textContent);
     const forward=!!document.querySelector(".pager a.nextpage, .pager a[rel=next]")||!!(pager&&current!=null&&[...pager.querySelectorAll("a[href]")].some(a=>{try{const p=nat(new URL(a.href,location.href).searchParams.get("page"));return p!=null&&p>current;}catch{return false;}}));
-    return {total,highest,current,terminal:!!pager&&current!=null&&current>0&&highest===current&&!forward,offset:nat(event?.offset)};
+    const terminal=infinite?hidden&&totalPages!=null&&highest===totalPages&&lastReady:!!pager&&current!=null&&current>0&&highest===current&&!forward;
+    return {total,highest,current,totalPages,contiguous,terminal,infinite:!!infinite,hidden,next,lastReady,forward,offset:nat(event?.offset)};
   }
   const first=pagination();
   const urlPage=nat(new URL(initialUrl).searchParams.get("page"))??1;
@@ -249,7 +261,7 @@ async function collector() {
     const pause=button("Пауза",()=>{paused=!paused;pause.textContent=paused?"Продолжить":"Пауза";if(!paused){idle=0;lastNewAt=Date.now();endSince=0;countSince=0;}update();});
     button("Завершить и скачать",()=>{stop=true;paused=false;update();});
     panel.append(title,status,actions);document.body.append(panel);
-    return ()=>{status.textContent=`${stop?"Завершение…":paused?"Пауза":"Сбор объявлений"}\nОбъявлений: ${data.size.toLocaleString("ru-RU")} / ${expected==null?"?":expected.toLocaleString("ru-RU")} · продавцов: ${sellerNames.size}\nСтраница: ${lastPage??"?"} · прокруток: ${attempts}/${config.maxAttempts}\nБез новых: ${Math.floor((Date.now()-lastNewAt)/1000)} / ${config.quietMs/1000} сек.\nОшибок: ${errors} · ${Math.floor((Date.now()-Date.parse(startedAt))/1000)} сек.`;};
+    return ()=>{status.textContent=`${stop?"Завершение…":paused?"Пауза":"Сбор объявлений"}\nОбъявлений: ${data.size.toLocaleString("ru-RU")} / ${expected==null?"?":expected.toLocaleString("ru-RU")} · продавцов: ${sellerNames.size}\nСтраница: ${lastPage??"?"} / ${totalPages??"?"} · прокруток: ${attempts}/${config.maxAttempts}\nПагинация: ${pagerState||"проверка"}\nБез новых: ${Math.floor((Date.now()-lastNewAt)/1000)} / ${config.quietMs/1000} сек.\nОшибок: ${errors} · ${Math.floor((Date.now()-Date.parse(startedAt))/1000)} сек.`;};
   }
   let update=()=>{};
   async function checkpoint(){if(!db)return;try{await store("readwrite",draftKey,{startedAt,items:[...data.values()]});}catch(e){storageNote="Не удалось сохранить черновик: "+e.message;}}
@@ -258,36 +270,39 @@ async function collector() {
     const json=JSON.stringify(payload).replace(/</g,"\\u003c").replace(/\u2028/g,"\\u2028").replace(/\u2029/g,"\\u2029");
     const script="("+reportApp.toString()+")("+json+");";
     const css=`*{box-sizing:border-box}body{margin:0;background:#f2f5f6;color:#17282d;font:14px/1.5 system-ui,sans-serif}#app{max-width:1500px;margin:auto;padding:24px}header{margin-bottom:20px}h1{font-size:28px;line-height:1.2;margin:8px 0}h2{font-size:18px;margin:12px 0}p{margin:8px 0}.eyebrow{font-weight:750;color:#057b82;letter-spacing:1.5px}.muted{color:#60717a}.notice{background:#fff7e7;padding:12px;border-radius:8px;color:#795511}.panel,.metric{background:white;border:1px solid #dce5e7;border-radius:12px;padding:16px;margin:10px 0}.controls,.actions,.tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}input,select,button{font:inherit;border:1px solid #cbd9dc;background:white;color:inherit;padding:8px 11px;border-radius:8px;max-width:100%}input[type=number]{width:120px}button{cursor:pointer}button:hover,button.active{background:#057f86;color:white;border-color:#057f86}button:disabled{opacity:.45;cursor:default}.check{display:flex;align-items:center;gap:6px}.tabs{position:sticky;top:0;background:#f2f5f6;padding:10px 0;z-index:2}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.metric{margin:0}.metric small{display:block;color:#60717a}.metric strong{display:block;font-size:25px;color:#057f86}.tablewrap{overflow:auto;background:white;border:1px solid #dce5e7;border-radius:10px;margin:12px 0}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e8edef;vertical-align:middle}th{background:#edf3f4;white-space:nowrap}td img{width:64px;height:48px;object-fit:cover;border-radius:5px}a{color:#057b82;text-decoration:none}a:hover{text-decoration:underline}summary{cursor:pointer;display:flex;gap:14px;flex-wrap:wrap}details[open] summary{margin-bottom:14px}.own{background:#e8f7f5!important}.barrow{display:grid;grid-template-columns:minmax(90px,210px) 1fr 60px;align-items:center;gap:10px;margin:8px 0}.track{height:12px;background:#e8efef;border-radius:8px;overflow:hidden}.fill{height:100%;background:#05959c;border-radius:8px}@media(max-width:600px){#app{padding:12px}.barrow{grid-template-columns:110px 1fr 45px}.tabs{position:static}}`;
-    return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FP-ITTERATOR 2.1</title><style>'+css+'</style></head><body><div id="app"></div><script>'+script+'<\/script></body></html>';
+    return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FP-ITTERATOR 2.2</title><style>'+css+'</style></head><body><div id="app"></div><script>'+script+'<\/script></body></html>';
   }
   try{
     let previous=null;
     try{db=await openDB();previous=await store("readonly",key);const draft=await store("readonly",draftKey);if(draft?.items?.length&&confirm("Найден незавершённый сбор этой выдачи ("+draft.items.length+" объявлений). Восстановить черновик?")){for(const x of draft.items){data.set(x.id,x);sellerNames.add(x.seller);}resumed=true;}else if(draft)await store("readwrite",draftKey,undefined);}catch(e){storageNote="Локальная история недоступна: "+e.message;db=null;}
     update=showPanel();log("Старт:",category);
     observer=new MutationObserver(records=>{for(const m of records){if(m.target===panel||panel.contains(m.target))continue;if(m.type==="childList"){const parent=m.target.nodeType===1?m.target.closest(ROW):null;if(parent)dirty.add(parent);m.addedNodes.forEach(queue);}else{const target=m.target.nodeType===1?m.target:m.target.parentElement;const row=target?.closest(ROW);if(row)dirty.add(row);}}drain();});
-    observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["src","data-src","href","data-original"]});
+    observer.observe(document.querySelector("#bulletins")||document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["src","data-src","href","data-original"]});
     function checkEnd(){
       const p=pagination();
-      expected=p.total;lastPage=p.highest??p.current;
+      expected=p.total;lastPage=p.highest??p.current;totalPages=p.totalPages;
+      pagerState=p.infinite?(p.hidden?"скрыта":"видна"):"обычная / отсутствует";
       const now=Date.now();
-      if(expected!=null&&data.size>=expected&&startedAtTop&&!resumed){
-        if(!countSince)countSince=now;
-        if(now-countSince>=config.countGraceMs&&now-lastNewAt>=config.countGraceMs){
-          quiet=data.size===expected;
-          reason=quiet?"Собрано все по счётчику Farpost":"Счётчик достигнут, число уникальных карточек отличается";
-          return true;
-        }
-      }else countSince=0;
       if(p.terminal){
         if(!endSince)endSince=now;
         if(now-endSince>=config.endGraceMs&&now-lastNewAt>=config.endGraceMs){
-          quiet=expected!=null&&data.size===expected&&startedAtTop&&!resumed;
-          reason=quiet?"Последняя страница Farpost № "+lastPage:"Последняя страница Farpost № "+lastPage+"; сбор может быть неполным";
+          sweep();
+          if(Date.now()-lastNewAt<config.endGraceMs)return false;
+          completion="last-page";
+          quiet=startedAtTop&&!resumed&&p.contiguous&&errors===0&&(expected==null||data.size>=expected);
+          reason="Последняя страница Farpost № "+lastPage+(quiet?"":"; проверьте полноту сбора");
           return true;
         }
       }else endSince=0;
+      // The visible infinite pager is authoritative; the displayed total can be stale.
+      if(!p.infinite&&!p.forward&&expected!=null&&expected>0&&data.size===expected&&startedAtTop&&!resumed){
+        if(!countSince)countSince=now;
+        if(now-countSince>=config.countGraceMs&&now-lastNewAt>=config.countGraceMs){
+          completion="count";quiet=errors===0;reason="Достигнут счётчик Farpost (резервная проверка)";return true;
+        }
+      }else countSince=0;
       if(now-lastNewAt>=config.quietMs){
-        quiet=false;reason="30 секунд без новых уникальных объявлений; полнота не подтверждена";return true;
+        quiet=false;completion="timeout";reason="30 секунд без новых уникальных объявлений; полнота не подтверждена";return true;
       }
       return false;
     }
@@ -312,13 +327,13 @@ async function collector() {
       if(attempts%config.checkpointEvery===0)await checkpoint();
     }
     sweep();
-    if(stop){quiet=false;reason="Остановлено пользователем";}
+    if(stop){quiet=false;completion="manual";reason="Остановлено пользователем";}
     else if(!quiet&&reason==="Не завершено")reason="Достигнут лимит прокруток";
     if(!data.size){quiet=false;reason="Карточки не найдены — проверьте страницу и селекторы";}
     observer?.disconnect();
     const items=[...data.values()];
-    if(expected!=null&&items.length!==expected)quiet=false;
-    const meta={version:VERSION,category,url:initialUrl,scope,startedAt,finishedAt:new Date().toISOString(),attempts,errors,resumed,startedAtTop,quiet,reason,storageNote,expected,lastPage};
+    if(expected!=null&&items.length<expected)quiet=false;
+    const meta={version:VERSION,category,url:initialUrl,scope,startedAt,finishedAt:new Date().toISOString(),attempts,errors,resumed,startedAtTop,quiet,reason,storageNote,expected,lastPage,totalPages,completion,pagerState};
     if(db){
       try{
         if(quiet&&items.length&&!resumed&&startedAtTop&&errors===0){await store("readwrite",key,{meta,items});await store("readwrite",draftKey,undefined);}
