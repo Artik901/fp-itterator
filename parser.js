@@ -1,4 +1,4 @@
-// FP-ITTERATOR 2.0.0 — paste this entire file into the Farpost browser console.
+// FP-ITTERATOR 2.1.0 — paste this entire file into the Farpost browser console.
 (async function FPIterator(){
 function normalize(s) { return String(s??"").normalize("NFKC").replace(/\s+/g," ").trim().toLowerCase().replace(/ё/g,"е"); }
 
@@ -59,9 +59,10 @@ function reportApp(payload) {
   const filename="farpost_"+meta.finishedAt.slice(0,10);
   const state={tab:"overview",page:1,sort:"sellerCount",own:"Большой ПАПА",assume:false,unit:"m2"};
   const header=e("header");
-  add(header,e("div","FP-ITTERATOR / 2.0","eyebrow"),e("h1",meta.category),e("p",new Date(meta.finishedAt).toLocaleString("ru-RU")+" · "+meta.reason+" · "+meta.attempts+" прокруток","muted"));
+  add(header,e("div","FP-ITTERATOR / 2.1","eyebrow"),e("h1",meta.category),e("p",new Date(meta.finishedAt).toLocaleString("ru-RU")+" · "+meta.reason+" · "+meta.attempts+" прокруток","muted"));
   if(!meta.quiet||meta.errors||meta.resumed||!meta.startedAtTop) add(header,e("p","Внимание: возможен неполный или смешанный сбор. Исчезновение объявления не означает продажу. Ошибок: "+meta.errors+(meta.resumed?" · восстановлен черновик":"")+(!meta.startedAtTop?" · запуск не с начала страницы":""),"notice"));
-  else add(header,e("p","Новые карточки перестали появляться. Полнота выдачи не гарантируется.","muted"));
+  else add(header,e("p","Количество собранных карточек совпадает со счётчиком Farpost. Возможны изменения выдачи во время сбора.","muted"));
+  if(meta.expected!=null)add(header,e("p","Собрано "+items.length+" из "+meta.expected+" по счётчику Farpost"+(meta.lastPage?" · страница "+meta.lastPage:""),"muted"));
   if(meta.storageNote)add(header,e("p",meta.storageNote,"notice"));
   const source=e("a","Исходная выдача Farpost");source.href=safeUrl(meta.url)||"#";source.target="_blank";source.rel="noopener noreferrer";header.append(source);
   root.append(header);
@@ -179,26 +180,41 @@ function reportApp(payload) {
 
 async function collector() {
   "use strict";
-  const VERSION="2.0.0";
-  const config={scrollDelay:2000,maxAttempts:200,quietAttempts:6,quietMs:16000,checkpointEvery:5};
+  const VERSION="2.1.0";
+  const config={scrollDelay:2000,maxAttempts:200,quietMs:30000,endGraceMs:6000,countGraceMs:2500,checkpointEvery:5};
   const ROW=".bull-list-item-js";
   if(window.__fpIteratorRunning){console.warn("[FP] Парсер уже запущен.");return;}
   window.__fpIteratorRunning=true;
   let panel,observer,db,stop=false,paused=false,attempts=0,errors=0,resumed=false,quiet=false,storageNote="",reason="Не завершено";
-  let lastNewAt=Date.now(),lastCount=0,idle=0;
+  let lastNewAt=Date.now(),lastCount=0,idle=0,endSince=0,countSince=0,expected=null,lastPage=null;
   const data=new Map(),dirty=new Set(),sellerNames=new Set();
-  const startedAtTop=window.scrollY<100;
   const initialUrl=location.href;
   // Farpost may update the URL as the next batch is appended; allow pagination-only changes.
   function navigationScope(href){const u=new URL(href);u.hash="";for(const k of [...u.searchParams.keys()])if(/^(page|p|offset|cursor|start|pageNumber|pageIndex)$/i.test(k))u.searchParams.delete(k);u.searchParams.sort();return u.href;}
-  const scope=(()=>{const u=new URL(initialUrl);u.hash="";u.searchParams.sort();return u.href;})();
+  function jsonData(id){try{return JSON.parse(document.getElementById(id)?.textContent||"null");}catch{return null;}}
+  function nat(v){return v!=null&&String(v).trim()!==""&&Number.isSafeInteger(Number(v))&&Number(v)>=0?Number(v):null;}
+  function pagination(){
+    const counter=document.querySelector("#itemsCount_placeholder");
+    const event=jsonData("ctr-viewdir-event");
+    const total=nat(counter?.getAttribute("data-count-with-not-exact"))??nat(counter?.getAttribute("data-count"))??nat(event?.exactFeedCount)??nat(jsonData("async-viewdir-data")?.searchResult?.exactMatchesFound);
+    const markers=[...document.querySelectorAll(".viewdirBulletinTable .page-splitter[data-page]")].map(x=>nat(x.dataset.page)).filter(x=>x!=null&&x>0);
+    const highest=markers.length?Math.max(...markers):null;
+    const pager=document.querySelector(".pager .pagebar");
+    const current=nat(pager?.querySelector("strong.page")?.textContent);
+    const forward=!!document.querySelector(".pager a.nextpage, .pager a[rel=next]")||!!(pager&&current!=null&&[...pager.querySelectorAll("a[href]")].some(a=>{try{const p=nat(new URL(a.href,location.href).searchParams.get("page"));return p!=null&&p>current;}catch{return false;}}));
+    return {total,highest,current,terminal:!!pager&&current!=null&&current>0&&highest===current&&!forward,offset:nat(event?.offset)};
+  }
+  const first=pagination();
+  const urlPage=nat(new URL(initialUrl).searchParams.get("page"))??1;
+  const startedAtTop=window.scrollY<100&&urlPage<=1&&(first.offset??0)===0&&(first.highest??1)<=1;
+  const scope=navigationScope(initialUrl);
   const category=document.querySelector("#subject_placeholder h1")?.textContent.trim()||document.title||"Результаты поиска";
   const startedAt=new Date().toISOString();
   const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const log=(...a)=>console.log("%c[FP "+VERSION+"]","color:#05959c;font-weight:bold",...a);
   const warn=e=>{errors++;if(errors<=10)console.warn("[FP] Ошибка карточки",e);};
-  function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open("fp-itterator",1);r.onupgradeneeded=()=>r.result.createObjectStore("snapshots");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("IndexedDB заблокирована"));});}
-  function store(mode,key,value){return new Promise((resolve,reject)=>{const tx=db.transaction("snapshots",mode),s=tx.objectStore("snapshots");let req=mode==="readonly"?s.get(key):value===undefined?s.delete(key):s.put(value,key);tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error("Транзакция прервана"));});}
+  function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open("fp-itterator",1);let expired=false;const timer=setTimeout(()=>{expired=true;reject(Error("IndexedDB: тайм-аут открытия"));},4000);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains("snapshots"))r.result.createObjectStore("snapshots");};r.onsuccess=()=>{clearTimeout(timer);if(expired)r.result.close();else resolve(r.result);};r.onerror=()=>{clearTimeout(timer);reject(r.error);};r.onblocked=()=>{clearTimeout(timer);expired=true;reject(Error("IndexedDB заблокирована"));};});}
+  function store(mode,key,value){return new Promise((resolve,reject)=>{const tx=db.transaction("snapshots",mode),s=tx.objectStore("snapshots");let req=mode==="readonly"?s.get(key):value===undefined?s.delete(key):s.put(value,key);const timer=setTimeout(()=>{try{tx.abort();}catch{}reject(Error("IndexedDB: тайм-аут операции"));},4000);tx.oncomplete=()=>{clearTimeout(timer);resolve(req.result);};tx.onerror=()=>{clearTimeout(timer);reject(tx.error);};tx.onabort=()=>{clearTimeout(timer);reject(tx.error||Error("Транзакция прервана"));};});}
   const key="last:"+scope,draftKey="draft:"+scope;
   function textOf(row,s){return row.querySelector(s)?.textContent?.trim()||"";}
   function urlOf(v){try{const u=new URL(v,location.href);return /^https?:$/.test(u.protocol)?u.href:"";}catch{return "";}}
@@ -230,10 +246,10 @@ async function collector() {
     const status=document.createElement("div");status.style.cssText="margin:10px 0;white-space:pre-line";
     const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap";
     function button(label,fn){const b=document.createElement("button");b.type="button";b.textContent=label;b.style.cssText="padding:8px 10px;background:#05959c;color:white;border:0;border-radius:7px;cursor:pointer;font:inherit";b.onclick=fn;actions.append(b);return b;}
-    const pause=button("Пауза",()=>{paused=!paused;pause.textContent=paused?"Продолжить":"Пауза";if(!paused){idle=0;lastNewAt=Date.now();}update();});
+    const pause=button("Пауза",()=>{paused=!paused;pause.textContent=paused?"Продолжить":"Пауза";if(!paused){idle=0;lastNewAt=Date.now();endSince=0;countSince=0;}update();});
     button("Завершить и скачать",()=>{stop=true;paused=false;update();});
     panel.append(title,status,actions);document.body.append(panel);
-    return ()=>{status.textContent=`${stop?"Завершение…":paused?"Пауза":"Сбор объявлений"}\nОбъявлений: ${data.size.toLocaleString("ru-RU")} · продавцов: ${sellerNames.size}\nПрокруток: ${attempts}/${config.maxAttempts} · без новых: ${idle}\nОшибок: ${errors} · ${Math.floor((Date.now()-Date.parse(startedAt))/1000)} сек.`;};
+    return ()=>{status.textContent=`${stop?"Завершение…":paused?"Пауза":"Сбор объявлений"}\nОбъявлений: ${data.size.toLocaleString("ru-RU")} / ${expected==null?"?":expected.toLocaleString("ru-RU")} · продавцов: ${sellerNames.size}\nСтраница: ${lastPage??"?"} · прокруток: ${attempts}/${config.maxAttempts}\nБез новых: ${Math.floor((Date.now()-lastNewAt)/1000)} / ${config.quietMs/1000} сек.\nОшибок: ${errors} · ${Math.floor((Date.now()-Date.parse(startedAt))/1000)} сек.`;};
   }
   let update=()=>{};
   async function checkpoint(){if(!db)return;try{await store("readwrite",draftKey,{startedAt,items:[...data.values()]});}catch(e){storageNote="Не удалось сохранить черновик: "+e.message;}}
@@ -242,7 +258,7 @@ async function collector() {
     const json=JSON.stringify(payload).replace(/</g,"\\u003c").replace(/\u2028/g,"\\u2028").replace(/\u2029/g,"\\u2029");
     const script="("+reportApp.toString()+")("+json+");";
     const css=`*{box-sizing:border-box}body{margin:0;background:#f2f5f6;color:#17282d;font:14px/1.5 system-ui,sans-serif}#app{max-width:1500px;margin:auto;padding:24px}header{margin-bottom:20px}h1{font-size:28px;line-height:1.2;margin:8px 0}h2{font-size:18px;margin:12px 0}p{margin:8px 0}.eyebrow{font-weight:750;color:#057b82;letter-spacing:1.5px}.muted{color:#60717a}.notice{background:#fff7e7;padding:12px;border-radius:8px;color:#795511}.panel,.metric{background:white;border:1px solid #dce5e7;border-radius:12px;padding:16px;margin:10px 0}.controls,.actions,.tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}input,select,button{font:inherit;border:1px solid #cbd9dc;background:white;color:inherit;padding:8px 11px;border-radius:8px;max-width:100%}input[type=number]{width:120px}button{cursor:pointer}button:hover,button.active{background:#057f86;color:white;border-color:#057f86}button:disabled{opacity:.45;cursor:default}.check{display:flex;align-items:center;gap:6px}.tabs{position:sticky;top:0;background:#f2f5f6;padding:10px 0;z-index:2}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.metric{margin:0}.metric small{display:block;color:#60717a}.metric strong{display:block;font-size:25px;color:#057f86}.tablewrap{overflow:auto;background:white;border:1px solid #dce5e7;border-radius:10px;margin:12px 0}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e8edef;vertical-align:middle}th{background:#edf3f4;white-space:nowrap}td img{width:64px;height:48px;object-fit:cover;border-radius:5px}a{color:#057b82;text-decoration:none}a:hover{text-decoration:underline}summary{cursor:pointer;display:flex;gap:14px;flex-wrap:wrap}details[open] summary{margin-bottom:14px}.own{background:#e8f7f5!important}.barrow{display:grid;grid-template-columns:minmax(90px,210px) 1fr 60px;align-items:center;gap:10px;margin:8px 0}.track{height:12px;background:#e8efef;border-radius:8px;overflow:hidden}.fill{height:100%;background:#05959c;border-radius:8px}@media(max-width:600px){#app{padding:12px}.barrow{grid-template-columns:110px 1fr 45px}.tabs{position:static}}`;
-    return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FP-ITTERATOR 2.0</title><style>'+css+'</style></head><body><div id="app"></div><script>'+script+'<\/script></body></html>';
+    return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FP-ITTERATOR 2.1</title><style>'+css+'</style></head><body><div id="app"></div><script>'+script+'<\/script></body></html>';
   }
   try{
     let previous=null;
@@ -250,7 +266,32 @@ async function collector() {
     update=showPanel();log("Старт:",category);
     observer=new MutationObserver(records=>{for(const m of records){if(m.target===panel||panel.contains(m.target))continue;if(m.type==="childList"){const parent=m.target.nodeType===1?m.target.closest(ROW):null;if(parent)dirty.add(parent);m.addedNodes.forEach(queue);}else{const target=m.target.nodeType===1?m.target:m.target.parentElement;const row=target?.closest(ROW);if(row)dirty.add(row);}}drain();});
     observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["src","data-src","href","data-original"]});
-    sweep();lastCount=data.size;lastNewAt=Date.now();update();
+    function checkEnd(){
+      const p=pagination();
+      expected=p.total;lastPage=p.highest??p.current;
+      const now=Date.now();
+      if(expected!=null&&data.size>=expected&&startedAtTop&&!resumed){
+        if(!countSince)countSince=now;
+        if(now-countSince>=config.countGraceMs&&now-lastNewAt>=config.countGraceMs){
+          quiet=data.size===expected;
+          reason=quiet?"Собрано все по счётчику Farpost":"Счётчик достигнут, число уникальных карточек отличается";
+          return true;
+        }
+      }else countSince=0;
+      if(p.terminal){
+        if(!endSince)endSince=now;
+        if(now-endSince>=config.endGraceMs&&now-lastNewAt>=config.endGraceMs){
+          quiet=expected!=null&&data.size===expected&&startedAtTop&&!resumed;
+          reason=quiet?"Последняя страница Farpost № "+lastPage:"Последняя страница Farpost № "+lastPage+"; сбор может быть неполным";
+          return true;
+        }
+      }else endSince=0;
+      if(now-lastNewAt>=config.quietMs){
+        quiet=false;reason="30 секунд без новых уникальных объявлений; полнота не подтверждена";return true;
+      }
+      return false;
+    }
+    sweep();lastCount=data.size;lastNewAt=Date.now();checkEnd();update();
     while(!stop&&attempts<config.maxAttempts){
       if(navigationScope(location.href)!==navigationScope(initialUrl)){reason="Изменилась категория или фильтры во время сбора";break;}
       if(paused){await sleep(250);continue;}
@@ -266,16 +307,18 @@ async function collector() {
       if(attempts%5===0||data.size===lastCount)sweep();
       if(paused){update();continue;}
       if(data.size>lastCount){log("+"+(data.size-lastCount)+" новых, всего "+data.size);lastCount=data.size;idle=0;}else idle++;
-      update();
+      const finished=checkEnd();update();
+      if(finished)break;
       if(attempts%config.checkpointEvery===0)await checkpoint();
-      if(idle>=config.quietAttempts&&Date.now()-lastNewAt>=config.quietMs){quiet=true;reason="Новые объявления перестали появляться";break;}
     }
     sweep();
     if(stop){quiet=false;reason="Остановлено пользователем";}
     else if(!quiet&&reason==="Не завершено")reason="Достигнут лимит прокруток";
     if(!data.size){quiet=false;reason="Карточки не найдены — проверьте страницу и селекторы";}
+    observer?.disconnect();
     const items=[...data.values()];
-    const meta={version:VERSION,category,url:initialUrl,scope,startedAt,finishedAt:new Date().toISOString(),attempts,errors,resumed,startedAtTop,quiet,reason,storageNote};
+    if(expected!=null&&items.length!==expected)quiet=false;
+    const meta={version:VERSION,category,url:initialUrl,scope,startedAt,finishedAt:new Date().toISOString(),attempts,errors,resumed,startedAtTop,quiet,reason,storageNote,expected,lastPage};
     if(db){
       try{
         if(quiet&&items.length&&!resumed&&startedAtTop&&errors===0){await store("readwrite",key,{meta,items});await store("readwrite",draftKey,undefined);}
@@ -284,7 +327,7 @@ async function collector() {
       meta.storageNote=storageNote;
     }
     window.farpostData=items;window.farpostReport={meta,items};
-    saveFile(htmlReport({meta,items,previous}));log(reason,"Собрано:",items.length);
+    const html=htmlReport({meta,items,previous});window.farpostDownload=()=>saveFile(html);window.farpostDownload();log(reason,"Собрано:",items.length,"Ожидалось:",expected,"Повторное скачивание: farpostDownload()");
   }catch(e){console.error("[FP] Ошибка выполнения",e);await checkpoint();window.farpostData=[...data.values()];if(panel)alert("Сбор прерван: "+e.message+". Собранные данные доступны в window.farpostData.");}
   finally{observer?.disconnect();panel?.remove();db?.close();window.__fpIteratorRunning=false;}
 }
