@@ -37,7 +37,7 @@ function classify(title) {
   const wear=t.match(/(?:^|[^\d])(2[1-3]|3[1-4]|4[1-3])\s*(?:кл(?:асс)?\.?)(?![а-я])/u)||t.match(/класс\s*(2[1-3]|3[1-4]|4[1-3])(?!\d)/u);
   const thickness=t.match(/(?:толщина\s*[:=]?\s*|^|[\s,(])(\d{1,2}(?:[.,]\d{1,2})?)\s*мм(?![а-я])/u);
   const sku=t.match(/(?:арт(?:икул)?\.?|sku)\s*[:№#-]?\s*([a-zа-я0-9][a-zа-я0-9._/-]{2,})/iu);
-  return {brand,type,installation,wear:wear?.[1]||"",thickness:thickness?.[1]||"",sku:sku?.[1]||""};
+  return {brand,type,installation,wear:wear?.[1]||"",thickness:thickness?.[1]||"",sku:sku?.[1]&&/\d/.test(sku[1])?sku[1]:""};
 }
 
 function reportApp(payload) {
@@ -189,6 +189,8 @@ async function collector() {
   const data=new Map(),dirty=new Set(),sellerNames=new Set();
   const startedAtTop=window.scrollY<100;
   const initialUrl=location.href;
+  // Farpost may update the URL as the next batch is appended; allow pagination-only changes.
+  function navigationScope(href){const u=new URL(href);u.hash="";for(const k of [...u.searchParams.keys()])if(/^(page|p|offset|cursor|start|pageNumber|pageIndex)$/i.test(k))u.searchParams.delete(k);u.searchParams.sort();return u.href;}
   const scope=(()=>{const u=new URL(initialUrl);u.hash="";u.searchParams.sort();return u.href;})();
   const category=document.querySelector("#subject_placeholder h1")?.textContent.trim()||document.title||"Результаты поиска";
   const startedAt=new Date().toISOString();
@@ -250,7 +252,7 @@ async function collector() {
     observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["src","data-src","href","data-original"]});
     sweep();lastCount=data.size;lastNewAt=Date.now();update();
     while(!stop&&attempts<config.maxAttempts){
-      if(location.href!==initialUrl){reason="URL изменился во время сбора";break;}
+      if(navigationScope(location.href)!==navigationScope(initialUrl)){reason="Изменилась категория или фильтры во время сбора";break;}
       if(paused){await sleep(250);continue;}
       // Сохраняем рабочую механику Farpost: прокрутка до конца текущей выдачи.
       const height=Math.max(document.body.scrollHeight,document.documentElement.scrollHeight);
